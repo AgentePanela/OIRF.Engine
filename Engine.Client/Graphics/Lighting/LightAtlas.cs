@@ -14,6 +14,8 @@ internal struct LightDraw
     public EntityUid Owner;
 
     public Vector2 Center;
+    public Vector2 ShadowOrigin;
+
     public float Radius;
     public float Rotation;
     public Color Color;

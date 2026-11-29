@@ -66,6 +66,7 @@ public sealed partial class LightingSystem : EntitySystem, ILightRenderer
             ev.Handled = false;
             ev.Enabled = light.Enabled;
             ev.Center = transform.Position + light.Offset;
+            ev.ShadowOrigin = null;
             ev.Color = light.Color;
             ev.Radius = light.Radius;
             ev.Intensity = light.Intensity;
@@ -94,6 +95,7 @@ public sealed partial class LightingSystem : EntitySystem, ILightRenderer
             {
                 Owner = uid,
                 Center = center,
+                ShadowOrigin = ev.ShadowOrigin ?? center,
                 Radius = radius,
                 Rotation = rotation,
                 Color = ev.Color,
@@ -112,10 +114,14 @@ public sealed partial class LightingSystem : EntitySystem, ILightRenderer
     }
 
     void ILightRenderer.CollectShadowSegments(in LightDraw light, List<ShadowSegment> segments)
-        => _occluders.CollectSegments(light.Center, light.Radius, segments);
+        => _occluders.CollectSegments(light.ShadowOrigin, ShadowReach(light), segments);
 
     void ILightRenderer.CollectSeeThroughSegments(in LightDraw light, List<ShadowSegment> segments)
-        => _occluders.CollectSeeThroughSegments(light.Center, light.Radius, segments);
+        => _occluders.CollectSeeThroughSegments(light.ShadowOrigin, ShadowReach(light), segments);
+
+    // from the shadow origin, far enough to cover the whole circle of the light
+    private static float ShadowReach(in LightDraw light)
+        => light.Radius + Vector2.Distance(light.Center, light.ShadowOrigin);
 
     void ILightRenderer.TakeOccluderChanges(List<RectangleF> areas)
         => _occluders.TakeChanges(areas);

@@ -284,6 +284,7 @@ private void OnLightDrawing(EntityUid uid, CandleComponent comp, LightDrawingEve
 |---|---|
 | `Enabled`, `Color`, `Radius`, `Intensity` | What the light is drawn with |
 | `Center` | World position of the light, with its `offset`. Move it to draw the light somewhere else than the entity (a lamp drawn on a wall that lights the floor in front of it) |
+| `ShadowOrigin` | Where the shadows are thrown from, `null` (the default) for `Center`. Set it to keep the light where it is drawn but have the occluders cut it as if it were somewhere else (a lamp inside an occluder whose light should still reach the floor in front of it) |
 | `Rotation` | Radians, added to the rotation of the light |
 | `Animated` | Set it when the values change every frame: the light is not kept in the cache |
 

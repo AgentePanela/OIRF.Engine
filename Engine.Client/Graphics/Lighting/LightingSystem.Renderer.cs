@@ -657,7 +657,7 @@ public sealed partial class LightingSystem
     }
 
     private static bool SameLight(in LightDraw a, in LightDraw b)
-        => a.Center == b.Center && a.Radius == b.Radius && a.Rotation == b.Rotation && a.Color == b.Color
+        => a.Center == b.Center && a.ShadowOrigin == b.ShadowOrigin && a.Radius == b.Radius && a.Rotation == b.Rotation && a.Color == b.Color
            && a.Brightness == b.Brightness && a.HalfCone == b.HalfCone && a.ConeSoftness == b.ConeSoftness
            && a.Falloff == b.Falloff && a.Curve == b.Curve && ReferenceEquals(a.Mask, b.Mask)
            && a.MaskRegion == b.MaskRegion && a.CastShadows == b.CastShadows && a.SourceRadius == b.SourceRadius;

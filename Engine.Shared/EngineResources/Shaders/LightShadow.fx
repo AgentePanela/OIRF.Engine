@@ -18,9 +18,10 @@ struct ShadowVertex
 {
     float4 Position : POSITION0; // world
     float4 Segment  : TEXCOORD0; // the edge: a.xy, b.xy
-    float4 Light    : TEXCOORD1; // center.xy, source size
-    float4 Slot     : TEXCOORD2; // the light's center in the page .xy, page pixels per world unit, half its square
+    float4 Light    : TEXCOORD1; // where the shadows are thrown from .xy, source size
+    float4 Slot     : TEXCOORD2; // the middle of the square in the page .xy, page pixels per world unit, half its square
     float4 Transmit : TEXCOORD3; // the light that goes through the edge, rgb
+    float2 Square   : TEXCOORD4; // the world position of the middle of the square
 };
 
 struct ShadowPixel
@@ -38,7 +39,7 @@ ShadowPixel ShadowVS(ShadowVertex input)
 {
     ShadowPixel output;
 
-    float2 page = input.Slot.xy + (input.Position.xy - input.Light.xy) * input.Slot.z;
+    float2 page = input.Slot.xy + (input.Position.xy - input.Square) * input.Slot.z;
     output.Position = float4(page.x / PageSize.x * 2.0 - 1.0, 1.0 - page.y / PageSize.y * 2.0, 0.0, 1.0);
     output.World = input.Position.xy;
     output.Segment = input.Segment;

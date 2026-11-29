@@ -18,12 +18,18 @@ internal struct ShadowVertex : IVertexType
     /// </summary>
     public Vector4 Transmit;
 
+    /// <summary>
+    /// The world position at the middle of the light's square, where <see cref="Slot"/> xy is
+    /// </summary>
+    public Vector2 Square;
+
     public static readonly VertexDeclaration Declaration = new(
         new VertexElement(0, VertexElementFormat.Vector2, VertexElementUsage.Position, 0),
         new VertexElement(8, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 0),
         new VertexElement(24, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 1),
         new VertexElement(40, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 2),
-        new VertexElement(56, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 3));
+        new VertexElement(56, VertexElementFormat.Vector4, VertexElementUsage.TextureCoordinate, 3),
+        new VertexElement(72, VertexElementFormat.Vector2, VertexElementUsage.TextureCoordinate, 4));
 
     readonly VertexDeclaration IVertexType.VertexDeclaration => Declaration;
 }
@@ -90,14 +96,15 @@ internal sealed class ShadowBatch
     public void Add(GraphicsDevice device, Effect effect, ShadowSegment segment, in LightDraw light)
     {
         var slot = new Vector4(light.Region.Center.ToVector2(), light.SlotScale, light.Region.Width / 2f);
-        Add(device, effect, segment, light.Center, light.Radius, light.SourceRadius, slot);
+        Add(device, effect, segment, light.ShadowOrigin, light.Radius, light.SourceRadius, slot, light.Center);
     }
 
     /// <summary>
     /// Queues the shadow <paramref name="segment"/> throws from a light at <paramref name="center"/>.
     /// </summary>
+    /// <param name="square">The world position of the middle of the square, <paramref name="center"/> if null.</param>
     public void Add(GraphicsDevice device, Effect effect, ShadowSegment segment, Vector2 center, float radius,
-        float source, Vector4 slot)
+        float source, Vector4 slot, Vector2? square = null)
     {
         if (_quads == MaxQuads)
             Draw(device, effect);
@@ -120,6 +127,7 @@ internal sealed class ShadowBatch
             Light = new Vector4(center, source, 0f),
             Slot = slot,
             Transmit = new Vector4(segment.Transmit, 0f),
+            Square = square ?? center,
         };
 
         var index = _quads * 4;

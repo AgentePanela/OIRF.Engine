@@ -14,6 +14,7 @@ public sealed class LightDrawingEvent : EntityEvent
     /// Position of the light, with its offset.
     /// </summary>
     public Vector2 Center;
+    public Vector2? ShadowOrigin;
 
     public Color Color;
     public float Radius;
