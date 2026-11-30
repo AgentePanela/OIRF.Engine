@@ -115,7 +115,7 @@ public class GameClient : Game
     public static GameState GameState = GameState.Booting;
 
     public static ClientOptions Options = new ClientOptions();
-    public GCMeter GCMeter = new();
+    public FrameMeter FrameMeter = new();
 
     private bool _paused = false;
     private static RenderManager _renderManager;
@@ -322,24 +322,24 @@ public class GameClient : Game
         //IoCManager.Resolve<ShaderManager>().Init(); - now in loading scene
     }
 
-    private int _gen0 = 0;
-    private int _gen1 = 0;
-    private int _gen2 = 0;
-    private long _gcBytes = 0;
     protected override void Update(GameTime gameTime)
     {
         if (_paused)
             return;
 
-        int agen0 = GC.CollectionCount(0);
-        int agen1 = GC.CollectionCount(1);
-        int agen2 = GC.CollectionCount(2);
-        var agcBytes = GC.GetAllocatedBytesForCurrentThread();
-        GCMeter.allocatedBytes = agcBytes - _gcBytes;
-        GCMeter.gen0 = agen0 - _gen0;
-        GCMeter.gen1 = agen1 - _gen1;
-        GCMeter.gen2 = agen2 - _gen2;
+        FrameMeter.BeginUpdate();
+        try
+        {
+            UpdateFrame(gameTime);
+        }
+        finally
+        {
+            FrameMeter.EndUpdate();
+        }
+    }
 
+    private void UpdateFrame(GameTime gameTime)
+    {
         Timing.UpdateDeltaTime((float)gameTime.ElapsedGameTime.TotalSeconds);
         Networking.Update();
         InputManager.Update(IsActive);
@@ -362,11 +362,6 @@ public class GameClient : Game
         float simulationDeltaTime = _paused ? 0f : Timing.DeltaTime;
         EntityManager.Update(simulationDeltaTime);
         Audio.Update(Timing.DeltaTime); // after ECS so AudioSystem sees FinishedStreaming before packages get disposed here
-
-        _gen0 = GC.CollectionCount(0);
-        _gen1 = GC.CollectionCount(1);
-        _gen2 = GC.CollectionCount(2);
-        _gcBytes = GC.GetAllocatedBytesForCurrentThread();
     }
 
     protected override void Draw(GameTime gameTime)
@@ -374,6 +369,7 @@ public class GameClient : Game
         if (_paused)
             return;
 
+        FrameMeter.BeginDraw();
         Timing.UpdateFPS((float)gameTime.ElapsedGameTime.TotalSeconds);
 
         // The scene manager is a drawable game component, so this is where the current scene gets its Draw and
@@ -386,5 +382,7 @@ public class GameClient : Game
         // whoever shows the main viewport on its own does not want the engine UI over it
         if (Renderer.PresentMainViewport)
             InterfaceManager.Draw(Timing.DeltaTime);
+
+        FrameMeter.EndDraw();
     }
 }

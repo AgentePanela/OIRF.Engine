@@ -6,6 +6,7 @@ using System.Reflection;
 using Engine.Client.Debug.Diagnostics;
 using Engine.Client.GameStates;
 using Engine.Client.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Engine.Shared.Configuration;
 using Engine.Shared.Configuration.CVars;
 using Engine.Shared.Debug.Diagnostics;
@@ -200,12 +201,17 @@ public sealed class ProfilerOverlay : Overlay
     {
         var time = GameClient.Timing;
         var gfx = GameClient.Graphics;
+        var frame = GameClient.Instance.FrameMeter;
         var builtDate = File.GetLastWriteTime(Assembly.GetExecutingAssembly().Location);
 
         _generalLabel.Text = $"{GameClient.Options.Title} - {_cfg.Get(GameCVars.GameVersion)} (built {builtDate:g})\n" +
-                              $"Engine {_cfg.Get(EngineCvars.EngineVersion)} | {PlatformInfo.GraphicsBackend} | {PlatformInfo.MonoGamePlatform}";
+                              $"Engine {_cfg.Get(EngineCvars.EngineVersion)} | {PlatformInfo.GraphicsBackend} | {PlatformInfo.MonoGamePlatform}\n" +
+                              $"GPU: {frame.GpuName}";
 
-        _fpsLabel.Text = $"FPS: {time.Fps} ({time.DeltaTime * 1000f:0.00}ms)";
+        _fpsLabel.Text = $"FPS: {time.Fps} ({time.DeltaTime * 1000f:0.00}ms) | frame min {FormatMs(frame.MinFrameMs)} / " +
+                         $"avg {FormatMs(frame.AvgFrameMs)} / max {FormatMs(frame.MaxFrameMs)}\n" +
+                         $"Update {FormatMs(frame.UpdateMs)} | Draw {FormatMs(frame.DrawMs)} | " +
+                         $"Waiting {FormatMs(frame.WaitMs)} (buff-swap: GPU/vsync)";
         _cameraLabel.Text = $"Camera: {_camera.Position.X:0.0}, {_camera.Position.Y:0.0} | Zoom {_camera.Zoom:0.00}x";
 
         var entityCount = GameClient.EntityManager.GetEntityCount();

@@ -28,6 +28,7 @@ public static class UIBatch
 
     public static void Begin(ShapeBatch sb, float uiScale)
     {
+        UIProfiler.RecordBatch();
         var sampler = Sampling == TextureSampling.Point ? SamplerState.PointClamp : null;
         sb.Begin(view: Matrix.CreateScale(uiScale), samplerState: sampler, rasterizerState: ScissorRasterizer);
     }

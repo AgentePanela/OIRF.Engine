@@ -1,8 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
-using Microsoft.Xna.Framework;
 
 namespace Engine.Client.UI;
 
@@ -11,22 +11,38 @@ namespace Engine.Client.UI;
 /// </summary>
 public static class UIProfiler
 {
-    private static readonly Dictionary<string, (long Ticks, int Count)> _samples = new();
+    private static Dictionary<string, (long Ticks, int Count)> _samples = new();
+    private static Dictionary<string, (long Ticks, int Count)> _shownSamples = new();
+    private static int _batches;
+    private static int _batchesShown;
     private static readonly Stopwatch _frameWatch = new();
-    private static double _frameMs;
     private static int _controlCount;
 
     private static long _updateStart;
-    private static double _updateMs;
+    private static double _frameUpdateMs;
 
-
-    private static double _layoutMs;
-    private static int _layoutRuns;
+    // added up over the current second
+    private static long _windowStart = Stopwatch.GetTimestamp();
     private static int _frames;
+    private static double _sumUpdate;
+    private static double _sumDraw;
+    private static double _maxDraw;
+    private static double _maxTotal;
+    private static double _sumLayout;
+    private static int _layoutRuns;
+
+    // published once a second
+    private static int _shownFrames;
+    private static double _avgUpdate;
+    private static double _avgDraw;
+    private static double _maxDrawShown;
+    private static double _maxTotalShown;
+    private static double _layoutShown;
+    private static int _layoutRunsShown;
+    private static int _controlsShown;
 
     internal static void BeginFrame()
     {
-        _samples.Clear();
         _controlCount = 0;
         _frameWatch.Restart();
     }
@@ -34,22 +50,49 @@ public static class UIProfiler
     internal static void EndFrame()
     {
         _frameWatch.Stop();
-        _frameMs = _frameWatch.Elapsed.TotalMilliseconds;
-    }
+        var drawMs = _frameWatch.Elapsed.TotalMilliseconds;
 
-    internal static void BeginUpdate()
-    {
         _frames++;
-        _updateStart = Stopwatch.GetTimestamp();
+        _sumUpdate += _frameUpdateMs;
+        _sumDraw += drawMs;
+        _maxDraw = Math.Max(_maxDraw, drawMs);
+        _maxTotal = Math.Max(_maxTotal, _frameUpdateMs + drawMs);
+        _frameUpdateMs = 0;
+
+        if (Stopwatch.GetElapsedTime(_windowStart).TotalSeconds < 1.0)
+            return;
+
+        _shownFrames = _frames;
+        _avgUpdate = _sumUpdate / _frames;
+        _avgDraw = _sumDraw / _frames;
+        _maxDrawShown = _maxDraw;
+        _maxTotalShown = _maxTotal;
+        _layoutShown = _sumLayout;
+        _layoutRunsShown = _layoutRuns;
+        _controlsShown = _controlCount;
+        _batchesShown = _batches;
+        (_shownSamples, _samples) = (_samples, _shownSamples);
+        _samples.Clear();
+
+        _windowStart = Stopwatch.GetTimestamp();
+        _frames = 0;
+        _sumUpdate = _sumDraw = _maxDraw = _maxTotal = _sumLayout = 0;
+        _layoutRuns = 0;
+        _batches = 0;
     }
 
+    internal static void RecordBatch() => _batches++;
+
+    internal static void BeginUpdate() => _updateStart = Stopwatch.GetTimestamp();
+
+    // more than one Update can run before a Draw
     internal static void EndUpdate()
-        => _updateMs = (Stopwatch.GetTimestamp() - _updateStart) * 1000.0 / Stopwatch.Frequency;
+        => _frameUpdateMs += (Stopwatch.GetTimestamp() - _updateStart) * 1000.0 / Stopwatch.Frequency;
 
     internal static void RecordLayout(long ticks)
     {
         _layoutRuns++;
-        _layoutMs = ticks * 1000.0 / Stopwatch.Frequency;
+        _sumLayout += ticks * 1000.0 / Stopwatch.Frequency;
     }
 
     internal static void Record(string typeName, long ticks)
@@ -60,29 +103,35 @@ public static class UIProfiler
             : (ticks, 1);
     }
 
+    /// <summary>
+    /// Averages and peaks of the last second.
+    /// </summary>
     public static string LogSnapshot(bool shortVersion = false)
     {
         var sb = new StringBuilder();
-        var frameBudget = 1000.0 / MathHelper.Max(1, GameClient.Timing.Fps);
-        var uiTotal = _updateMs + _frameMs;
+        var frameMs = GameClient.Instance.FrameMeter.AvgFrameMs;
+        var uiAvg = _avgUpdate + _avgDraw;
+        var share = frameMs > 0 ? uiAvg / frameMs * 100 : 0;
 
+        sb.AppendLine($"UI avg {uiAvg:0.00}ms ({share:0}% of the frame) | max {_maxTotalShown:0.00}ms");
         sb.AppendLine(
-            $"{GameClient.Timing.Fps}FPS ({frameBudget:0.0}ms/frame) - UI costs {uiTotal:0.000}ms, " +
-            $"{uiTotal / frameBudget * 100:0.0}% of the frame");
-        sb.AppendLine(
-            $"  update {_updateMs:0.000}ms | draw {_frameMs:0.000}ms over {_controlCount} controls | " +
-            $"layout {_layoutMs:0.000}ms, ran {_layoutRuns}/{_frames} frames");
-
-        _layoutRuns = 0;
-        _frames = 0;
+            $"  update {_avgUpdate:0.00}ms | draw avg {_avgDraw:0.00} / max {_maxDrawShown:0.00}ms over {_controlsShown} controls | " +
+            $"layout {_layoutShown:0.00}ms, ran {_layoutRunsShown}/{_shownFrames} frames");
 
         if (shortVersion)
             return sb.ToString();
 
-        foreach (var (type, sample) in _samples.OrderByDescending(kv => kv.Value.Ticks))
+        var frames = Math.Max(1, _shownFrames);
+        var selfMs = _shownSamples.Values.Sum(v => v.Ticks) * 1000.0 / Stopwatch.Frequency / frames;
+        sb.AppendLine($"  batches per frame: {(double)_batchesShown / frames:0.0} (each Begin of the UI ShapeBatch: scissor, sampling)");
+        sb.AppendLine($"  DrawSelf of every control: {selfMs:0.000}ms | the rest of draw (flushes, scissor, state): {Math.Max(0, _avgDraw - selfMs):0.000}ms");
+        sb.AppendLine($"  {"type",-24} {"ms/frame",9} {"count",7} {"us each",9}");
+
+        foreach (var (type, sample) in _shownSamples.OrderByDescending(kv => kv.Value.Ticks))
         {
-            var ms = sample.Ticks * 1000.0 / Stopwatch.Frequency;
-            sb.AppendLine($"  {type,-20} {ms,8:0.000}ms total  ({sample.Count} instance{(sample.Count == 1 ? "" : "s")}, {ms / sample.Count:0.0000}ms avg);");
+            var ms = sample.Ticks * 1000.0 / Stopwatch.Frequency / frames;
+            var count = (double)sample.Count / frames;
+            sb.AppendLine($"  {type,-24} {ms,9:0.000} {count,7:0.#} {ms * 1000.0 / Math.Max(1, count),9:0.0}");
         }
 
         return sb.ToString();
