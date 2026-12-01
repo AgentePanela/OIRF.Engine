@@ -105,6 +105,15 @@ public partial class PanelContainer : Control
     {
         var panelRect = PanelRect(Bounds);
 
+        if (CanDrawAsOneShape())
+        {
+            // fill and border in one shape instead of five
+            var background = Background is { } fill ? fill.Resolve(panelRect) : new ColorGradient(Color.Transparent).Resolve(panelRect);
+            sb.DrawRectangle(new Vector2(panelRect.X, panelRect.Y), new Vector2(panelRect.Width, panelRect.Height),
+                background, OutlineColor!.Value.Resolve(panelRect), OutlineThickness.Top, default, aaSize: 0f);
+            return;
+        }
+
         if (TextureKey is not null)
         {
             if (IoCManager.Resolve<IAssetManager>().GetTexture(TextureKey, out var sprite, out var page))
@@ -146,6 +155,20 @@ public partial class PanelContainer : Control
         if (OutlineThickness.Right > 0)
             sb.FillRectangle(new Vector2(right - OutlineThickness.Right - AntiAnalising, top - AntiAnalising),
                 new Vector2(OutlineThickness.Right + AntiAnalising * 2, height + AntiAnalising * 2), color, aaSize: AntiAnalising);
+    }
+
+    // only where it looks the same as the separate bars: in one shape the border replaces the fill instead of
+    // covering it (shows with a see-through border), and the bars below grow by AntiAnalising
+    private bool CanDrawAsOneShape()
+    {
+        if (TextureKey is not null || OutlineColor is not { } outline || AntiAnalising != 0f)
+            return false;
+
+        var t = OutlineThickness;
+        var m = OutlineMargin;
+        return t.Top > 0 && t.Top == t.Bottom && t.Top == t.Left && t.Top == t.Right
+            && m.Left == 0 && m.Top == 0 && m.Right == 0 && m.Bottom == 0
+            && outline.AC.A == 255 && outline.BC.A == 255;
     }
 
     // Apos.Shapes' ShapeBatch.Draw wants MonoGame.Extended's RectangleF.

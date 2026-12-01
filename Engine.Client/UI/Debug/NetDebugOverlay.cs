@@ -9,6 +9,8 @@ using Engine.Shared.IoC;
 using Engine.Shared.Networking;
 using Engine.Shared.Timing;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using MonoGame.Extended;
 
 namespace Engine.Client.UI.Debug;
 
@@ -202,6 +204,12 @@ internal sealed class NetGraphStrip : Control
     private readonly ClientGameStateMetrics _metrics;
     private readonly IGameTiming _timing;
 
+    // hundreds of 1px rectangles cost ~2 ms a frame as shapes
+    private Texture2D? _graph;
+    private Color[] _pixels = [];
+    private int _builtCount = -1;
+    private GameTick _builtTick;
+
     protected internal override bool ClipsContent => true;
 
     public NetGraphStrip(ClientGameStateMetrics metrics, IGameTiming timing)
@@ -235,19 +243,51 @@ internal sealed class NetGraphStrip : Control
         if (count == 0)
             return;
 
+        var graph = BuildGraph(count);
+        sb.Draw(graph, new RectangleF(Bounds.X, Bounds.Y, graph.Width, graph.Height),
+            new RectangleF(0, 0, graph.Width, graph.Height), Color.White);
+    }
+
+    protected override void OnDispose()
+    {
+        _graph?.Dispose();
+        _graph = null;
+    }
+
+    private Texture2D BuildGraph(int count)
+    {
+        var width = Math.Max(1, Bounds.Width);
+        var height = Math.Max(1, Bounds.Height);
+        var newest = _metrics[count - 1].Tick;
+
+        if (_graph is { } built && built.Width == width && built.Height == height
+            && count == _builtCount && newest == _builtTick)
+        {
+            return built;
+        }
+
+        if (_graph is null || _graph.Width != width || _graph.Height != height)
+        {
+            _graph?.Dispose();
+            _graph = new Texture2D(GameClient.GraphicsDevice, width, height);
+            _pixels = new Color[width * height];
+        }
+
+        Array.Clear(_pixels);
+
         // oldest sample on the left, so a full history exactly fills the strip
-        var first = Math.Max(0, count - Bounds.Width);
+        var first = Math.Max(0, count - width);
         for (var i = first; i < count; i++)
         {
             var sample = _metrics[i];
-            var x = Bounds.X + (i - first);
+            var x = i - first;
 
-            var height = (int)(LogScale(sample.Bytes) * PayloadHeight);
-            NetDebugOverlay.Fill(sb, new Rectangle(x, payloadBottom - height, 1, height), BarColor);
+            var barHeight = (int)(LogScale(sample.Bytes) * PayloadHeight);
+            FillColumn(x, PayloadHeight - barHeight, barHeight, BarColor, width, height);
 
             // 4ms per pixel, same scale the Robust netgraph uses
-            var pingY = Bounds.Bottom - Math.Clamp(sample.Ping / 4, 0, LowerHeight - 1);
-            NetDebugOverlay.Fill(sb, new Rectangle(x, pingY, 1, 1), PingColor);
+            var pingY = height - Math.Clamp(sample.Ping / 4, 0, LowerHeight - 1);
+            FillColumn(x, pingY, 1, PingColor, width, height);
 
             if (sample.Queued <= 0)
                 continue;
@@ -259,8 +299,23 @@ internal sealed class NetGraphStrip : Control
                 _ => QueueBadColor,
             };
             var queueHeight = Math.Clamp(sample.Queued * 3, 1, LowerHeight);
-            NetDebugOverlay.Fill(sb, new Rectangle(x, Bounds.Bottom - queueHeight, 1, queueHeight), queueColor);
+            FillColumn(x, height - queueHeight, queueHeight, queueColor, width, height);
         }
+
+        _graph.SetData(_pixels);
+        _builtCount = count;
+        _builtTick = newest;
+        return _graph;
+    }
+
+    // the UI batch expects premultiplied alpha, like the atlas pages
+    private void FillColumn(int x, int top, int length, Color color, int width, int height)
+    {
+        var premultiplied = Color.FromNonPremultiplied(color.R, color.G, color.B, color.A);
+        var from = Math.Max(0, top);
+        var to = Math.Min(height, top + length);
+        for (var y = from; y < to; y++)
+            _pixels[y * width + x] = premultiplied;
     }
 
     // a full state is a couple hundred bytes and a fat one is tens of kilobytes, so a linear axis shows nothing

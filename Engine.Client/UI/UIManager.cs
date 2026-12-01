@@ -47,7 +47,7 @@ public sealed partial class UIManager
     public void Init()
     {
         IoCManager.ResolveDependencies(this);
-        _shapeBatch = new ShapeBatch(GameClient.GraphicsDevice);
+        _shapeBatch = new ShapeBatch(GameClient.GraphicsDevice) { ColorSpace = ColorSpace.Rgb };
         _defaultStyleProto = _protoMan.Index(_defaultStyleId);
         GameClient.Instance.Window.TextInput += OnTextInput; //ts looks ugly
         Root.StyleAliasses.Add("body"); // css lol

@@ -134,6 +134,9 @@ public struct Label2D : IRenderable
             return string.Empty;
 
         var font = ResolveFont();
+        if (font.MeasureString(text).X <= maxWidth)
+            return text;
+
         var words = text.Split(' ', StringSplitOptions.None);
         var builder = new StringBuilder();
         var line = string.Empty;

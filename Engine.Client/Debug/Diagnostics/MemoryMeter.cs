@@ -9,10 +9,9 @@ public static class MemoryMeter
 {
     public static string GetInfo()
     {
-        var process = Process.GetCurrentProcess();
-
         long managed = GC.GetTotalMemory(false);
-        long workingSet = process.WorkingSet64;
+        // Process.WorkingSet64 lists every process on the system first
+        long workingSet = Environment.WorkingSet;
 
         var client = GameClient.Instance;
         var frame = client.FrameMeter;
