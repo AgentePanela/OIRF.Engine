@@ -24,6 +24,18 @@ float4 LightMapTransform = float4(0.0, 0.0, 0.0, 0.0);
 // dither the light, hiding the banding of the 8 bit light map.
 float4 LightParams = float4(1.0, 0.0, 1.0, 0.0);
 
+Texture2D EmissionMap;
+
+sampler2D EmissionMapSampler : register(s3) = sampler_state
+{
+    Texture = <EmissionMap>;
+    MinFilter = Point;
+    MagFilter = Point;
+    MipFilter = Point;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+
 float3 SampleLight(float2 world)
 {
     // centered on its block when the light is pixelated
@@ -40,7 +52,8 @@ float3 SampleLight(float2 world)
 
 float4 ApplyLighting(float4 color, SpritePixel input)
 {
-    float emission = saturate(input.Light.z + LightParams.x);
+    float4 map = tex2D(EmissionMapSampler, input.UV);
+    float emission = saturate(input.Light.z + map.r / max(map.a, 0.001) + LightParams.x);
 
     // w is the highest the light is read at (a PixelCapped sprite), far up for everything else
     float3 light = SampleLight(float2(input.Light.x, max(input.Light.y, input.Light.w)));

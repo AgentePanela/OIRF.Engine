@@ -83,11 +83,11 @@ A flipped sprite has its `LocalUV` flipped too: it follows the texture.
 | `SampleSprite(input)` | The sprite as it would be drawn with no shader: texture times tint |
 | `SpriteTextureSampler` | The texture being drawn, for sampling somewhere else than `input.UV` (`tex2D(SpriteTextureSampler, uv)`) |
 
-The engine binds the sprite's texture to sampler register `s0`, the light map to `s1` and the field of view to `s2` (`FovMask.fxh`). A texture of your own goes in `s3` or above:
+The engine binds the sprite's texture to sampler register `s0`, the light map to `s1`, the field of view to `s2` (`FovMask.fxh`) and the emission map to `s3` (`TextureLighting.fxh`). A texture of your own goes in `s4` or above:
 
 ```hlsl
 Texture2D NoiseTexture;
-sampler2D NoiseSampler : register(s3) = sampler_state { Texture = <NoiseTexture>; };
+sampler2D NoiseSampler : register(s4) = sampler_state { Texture = <NoiseTexture>; };
 ```
 
 ### Values the engine fills in

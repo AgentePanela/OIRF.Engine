@@ -49,6 +49,11 @@ public sealed partial class SpriteSystem
         public RenderTarget2D? Scratch;
 
         /// <summary>
+        /// How much each pixel of <see cref="Texture"/> ignores the light.
+        /// </summary>
+        public RenderTarget2D? Emission;
+
+        /// <summary>
         /// The part of <see cref="Texture"/> in use.
         /// </summary>
         public Rectangle Region;
@@ -263,6 +268,7 @@ public sealed partial class SpriteSystem
 
         ReturnPostTexture(post.Texture);
         ReturnPostTexture(post.Scratch);
+        ReturnPostTexture(post.Emission);
         data.Post = null;
     }
 
@@ -283,8 +289,9 @@ public sealed partial class SpriteSystem
             Layer = comp.Layer,
             SamplerState = comp.SamplerState,
 
-            // the layers were drawn into the image unlit, the whole image takes the light the sprite would
-            Lighting = GetLighting(comp, null, transform),
+            // the layers were drawn into the image unlit, the whole image takes the light the sprite would, with the
+            // emission of each layer
+            Lighting = GetLighting(comp, null, transform) with { EmissionMap = post.Emission },
         };
 
         _renderMan.Submit(image, pos, shader, last.Target.Custom0, last.Target.Custom1);
@@ -315,6 +322,9 @@ public sealed partial class SpriteSystem
             UpdateSpriteFields(comp, transform, ref spr);
             spr.Rotation = 0f;
 
+            // same depth as the layers (they all take DrawDepth), or the queue sorts the base over them
+            spr.Depth = data.DrawDepth ?? spr.Depth;
+
             if (!MeasureLocal(comp, data, transform, spr, out var min, out var max))
                 continue;
 
@@ -337,6 +347,20 @@ public sealed partial class SpriteSystem
                 Matrix.CreateTranslation(post.Origin.X + PostBorder, post.Origin.Y + PostBorder, 0f),
                 (System: this, comp, data, transform, spr),
                 static s => s.System.SubmitWithLayers(s.comp, s.data, s.transform, s.spr, Vector2.Zero, local: true));
+
+            // the same layers, same place, but drawing only their emission; the passes below do not touch it
+            if (post.Emission is not { IsDisposed: false } emission
+                || emission.Width != texture.Width || emission.Height != texture.Height)
+            {
+                ReturnPostTexture(post.Emission);
+                post.Emission = emission = RentPostTexture(device, texture.Width, texture.Height);
+            }
+
+            renderer.RenderToTarget(emission,
+                Matrix.CreateTranslation(post.Origin.X + PostBorder, post.Origin.Y + PostBorder, 0f),
+                (System: this, comp, data, transform, spr),
+                static s => s.System.SubmitWithLayers(s.comp, s.data, s.transform, s.spr, Vector2.Zero, local: true),
+                _shaderMan.PostEmissionInstance);
 
             // every pass but the last, the image goes through its shader into the other texture
             for (var i = 0; i < post.Passes.Count - 1; i++)

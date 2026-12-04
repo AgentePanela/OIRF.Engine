@@ -1,5 +1,6 @@
 using Engine.Shared.Graphics;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace Engine.Client.Graphics;
 
@@ -18,6 +19,12 @@ public struct TextureLighting
     /// 0 is lit, 1 unlit
     /// </summary>
     public float Emission;
+
+    /// <summary>
+    /// Emission per pixel, added to <see cref="Emission"/>: r premultiplied by a, read at the same uv as the texture
+    /// drawn. For an image made of several pieces that each take the light their own way (a post shader).
+    /// </summary>
+    public Texture2D? EmissionMap;
 
     public TextureLighting(LightBaseMode mode, Vector2 @base, float emission)
     {

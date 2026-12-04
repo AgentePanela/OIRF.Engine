@@ -60,6 +60,7 @@ public sealed class ShaderInstance : IDisposable
     internal readonly EffectParameter? LightMapParam;
     internal readonly EffectParameter? LightMapTransformParam;
     internal readonly EffectParameter? LightParamsParam;
+    internal readonly EffectParameter? EmissionMapParam;
 
     internal readonly EffectParameter? FovMaskParam;
     internal readonly EffectParameter? FovMaskTransformParam;
@@ -90,6 +91,7 @@ public sealed class ShaderInstance : IDisposable
         LightMapParam = effect.Parameters["LightMap"];
         LightMapTransformParam = effect.Parameters["LightMapTransform"];
         LightParamsParam = effect.Parameters["LightParams"];
+        EmissionMapParam = effect.Parameters["EmissionMap"];
         FovMaskParam = effect.Parameters["FovMask"];
         FovMaskTransformParam = effect.Parameters["FovMaskTransform"];
         FovColorParam = effect.Parameters["FovColor"];

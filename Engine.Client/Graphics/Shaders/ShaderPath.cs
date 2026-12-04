@@ -19,7 +19,7 @@ public readonly struct ShaderPath : IEquatable<ShaderPath>
     /// <summary>
     /// The shared instance of the shader, or null if unset or not a shader prototype.
     /// </summary>
-    public ShaderInstance? Instance => IoCManager.Resolve<ShaderManager>().GetSharedInstance(Name);
+    public ShaderInstance? Instance => IoCManager.Resolve<ShaderManager>().GetSharedInstance(Name ?? throw new NullReferenceException("Shader name is null!"));
 
     public ShaderPath(string? name)
     {

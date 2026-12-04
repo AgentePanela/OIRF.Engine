@@ -57,6 +57,7 @@ internal sealed class SpriteBatcher
     // state of the quads waiting in _vertices
     private Texture2D? _texture;
     private ShaderInstance? _shader;
+    private Texture2D? _emissionMap;
     private SamplerState _sampler = SamplerState.PointClamp;
     private BlendState _blend = BlendState.AlphaBlend;
     private DepthStencilState _stencil = DepthStencilState.None;
@@ -181,6 +182,7 @@ internal sealed class SpriteBatcher
 
         _texture = null;
         _shader = null;
+        _emissionMap = null;
         _blend = defaultBlend;
         _stencil = DepthStencilState.None;
         _blendOverride = null;
@@ -379,7 +381,7 @@ internal sealed class SpriteBatcher
     // makes room for one quad of this texture and returns where its first vertex goes
     private int Reserve(Texture2D texture)
     {
-        if (_quads > 0 && !ReferenceEquals(texture, _texture))
+        if (_quads > 0 && (!ReferenceEquals(texture, _texture) || !ReferenceEquals(Lighting.EmissionMap, _emissionMap)))
         {
             _stats.BreaksByTexture++;
             Flush();
@@ -390,6 +392,7 @@ internal sealed class SpriteBatcher
         }
 
         _texture = texture;
+        _emissionMap = Lighting.EmissionMap;
 
         var index = _quads * 4;
         if (index + 4 > _vertices.Length)
@@ -426,6 +429,9 @@ internal sealed class SpriteBatcher
                 shader.LightMapTransformParam?.SetValue(LightMapTransform);
                 shader.LightParamsParam?.SetValue(LightMap is null ? NoLightParams : LightParams);
             }
+
+            // a sampler the shader reads must always have a texture, transparent adds no emission
+            shader.EmissionMapParam?.SetValue(_emissionMap ?? _clear);
 
             if (shader.FovMaskParam is { } fovMask)
             {
@@ -464,6 +470,8 @@ internal sealed class SpriteBatcher
                 _device.SamplerStates[1] = SamplerState.LinearClamp;
             if (readsFov)
                 _device.SamplerStates[2] = SamplerState.PointClamp;
+            if (shader?.EmissionMapParam is not null)
+                _device.SamplerStates[3] = SamplerState.PointClamp;
 
             _device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _vertices, 0, _quads * 4, _indices, 0,
                 _quads * 2, SpriteVertex.Declaration);

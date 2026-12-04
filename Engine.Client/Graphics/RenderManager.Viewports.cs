@@ -1,3 +1,4 @@
+using Engine.Client.Graphics.Shaders;
 using System;
 using System.Diagnostics;
 using Engine.Client.Graphics.Fonts;
@@ -194,12 +195,16 @@ public sealed partial class RenderManager
     // set while RenderToTarget draws, in place of the transform of a viewport
     private Matrix? _transformOverride;
 
+    // set while RenderToTarget draws with a shader of its own, in place of the shader of every command
+    private ShaderInstance? _shaderOverride;
+
     /// <summary>
     /// Clears <paramref name="target"/> to transparent and draws into it what <paramref name="submit"/> submits,
     /// through <paramref name="transform"/>. Only from <see cref="BeforeFrame"/>: switching targets in the middle of
     /// a viewport would throw away what was drawn in it so far.
     /// </summary>
-    internal void RenderToTarget<TState>(RenderTarget2D target, Matrix transform, TState state, Action<TState> submit)
+    internal void RenderToTarget<TState>(RenderTarget2D target, Matrix transform, TState state, Action<TState> submit,
+        ShaderInstance? shader = null)
     {
         var device = GameClient.GraphicsDevice;
 
@@ -212,8 +217,10 @@ public sealed partial class RenderManager
         device.Clear(Color.Transparent);
 
         _transformOverride = transform;
+        _shaderOverride = shader;
         DrawQueue();
         _transformOverride = null;
+        _shaderOverride = null;
 
         (_queue, _overlayQueue) = (_overlayQueue, _queue);
     }

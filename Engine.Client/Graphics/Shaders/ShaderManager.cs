@@ -43,6 +43,7 @@ public sealed class ShaderManager
     private ShaderInstance? _bloomExtractInstance;
     private ShaderInstance? _bloomBlurInstance;
     private ShaderInstance? _bloomAddInstance;
+    private ShaderInstance? _postEmissionInstance;
 
     /// <summary>
     /// What a sprite with no shader of its own is drawn with while it writes a mask.
@@ -76,6 +77,9 @@ public sealed class ShaderManager
 
     internal ShaderInstance? BloomAddInstance
         => _bloomAddInstance ??= CreateEngineInstance("BloomAdd", lit: false, ShaderBlend.Additive);
+
+    internal ShaderInstance? PostEmissionInstance
+        => _postEmissionInstance ??= CreateEngineInstance("EnginePostEmission", lit: false, ShaderBlend.Alpha);
 
     private ShaderInstance? CreateEngineInstance(string file, bool lit, ShaderBlend blend)
         => _effects.TryGetValue(file, out var effect)

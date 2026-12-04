@@ -428,6 +428,8 @@ The paddings add up: with the two above the image has 6 empty pixels around the 
 
 It is local (nothing replicates) and it has a cost: a texture per entity and one more draw of it for each post shader, every frame it is on screen. It is meant for a few entities at a time, not for every wall of a map. The first frame an entity is on screen it is drawn without the shaders, the image is ready from the next one on.
 
+The image takes the light where the sprite would (its `lightBase`), but each layer keeps its own `unshaded`/`emission`: an unshaded layer stays bright under a post shader. What a post shader draws outside the sprite and its layers (an outline) takes the light of the sprite.
+
 ---
 
 ## Shapes

@@ -276,7 +276,7 @@ public sealed partial class RenderManager : IRenderManager
 
             var writesMask = command.Mask == MaskMode.Write;
             _batcher.SetStencil(GetMaskState(command.Mask, command.MaskId), writesMask ? MaskWriteBlend : null);
-            _batcher.SetState(writesMask ? GetMaskShader(command.Shader) : command.Shader, _commandSampler);
+            _batcher.SetState(_shaderOverride ?? (writesMask ? GetMaskShader(command.Shader) : command.Shader), _commandSampler);
             _batcher.Custom0 = command.Custom0;
             _batcher.Custom1 = command.Custom1;
             _batcher.Lighting = command.Lighting;
