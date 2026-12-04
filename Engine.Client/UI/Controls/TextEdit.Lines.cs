@@ -312,9 +312,7 @@ public sealed partial class TextEdit
         var uiScale = IoCManager.Resolve<UIManager>().UIScale;
         var previousScissor = device.ScissorRectangle;
         var textRect = new Rectangle(rect.X, rect.Y, (int)MathHelper.Max(0, rect.Width - _scrollBarReserve), rect.Height);
-        var physicalTextRect = new Rectangle(
-            (int)(textRect.X * uiScale), (int)(textRect.Y * uiScale),
-            (int)(textRect.Width * uiScale), (int)(textRect.Height * uiScale));
+        var physicalTextRect = UIBatch.ToPhysical(textRect, uiScale);
         var clipped = Rectangle.Intersect(previousScissor, physicalTextRect);
         if (clipped.Width <= 0 || clipped.Height <= 0)
             return;

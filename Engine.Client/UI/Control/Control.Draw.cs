@@ -37,9 +37,7 @@ public abstract partial class Control : IDisposable
         var device = GameClient.GraphicsDevice;
         var uiScale = IoCManager.Resolve<UIManager>().UIScale;
         var previousScissor = device.ScissorRectangle;
-        var physicalBounds = new Rectangle(
-            (int)(Bounds.X * uiScale), (int)(Bounds.Y * uiScale),
-            (int)(Bounds.Width * uiScale), (int)(Bounds.Height * uiScale));
+        var physicalBounds = UIBatch.ToPhysical(Bounds, uiScale);
         var clipped = Rectangle.Intersect(previousScissor, physicalBounds);
 
         if (clipped.Width <= 0 || clipped.Height <= 0)
@@ -53,7 +51,7 @@ public abstract partial class Control : IDisposable
         DrawSelf(sb, fontManager, dt);
         UIProfiler.Record(GetType().Name, Stopwatch.GetTimestamp() - _lastProfileStart);
 
-        if (Children.Count > 0)
+        if (Children.Count > 0 && DrawsChildren)
             DrawChildren(sb, fontManager, dt, device, uiScale, previousScissor, clipped);
 
         UIBatch.SetSampling(sb, uiScale, inheritedSampling);
@@ -80,6 +78,23 @@ public abstract partial class Control : IDisposable
             device.ScissorRectangle = previousScissor;
             UIBatch.Begin(sb, uiScale);
         }
+    }
+
+    /// <summary>
+    /// False for a control that draws its children itself.
+    /// </summary>
+    internal virtual bool DrawsChildren => true;
+
+    /// <summary>
+    /// Has <see cref="DrawOffscreen"/> run before the next frame is drawn.
+    /// </summary>
+    protected void RequestOffscreenDraw() => UIManager.RequestOffscreen(this);
+
+    /// <summary>
+    /// Draws into a render target of this controls own.
+    /// </summary>
+    protected internal virtual void DrawOffscreen(ShapeBatch sb, IFontManager fontManager, float dt)
+    {
     }
 
     /// <summary>

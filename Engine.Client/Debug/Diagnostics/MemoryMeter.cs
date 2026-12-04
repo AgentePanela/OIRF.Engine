@@ -9,16 +9,12 @@ public static class MemoryMeter
 {
     public static string GetInfo()
     {
-        var process = Process.GetCurrentProcess();
-
         long managed = GC.GetTotalMemory(false);
-        long workingSet = process.WorkingSet64;
+        // Process.WorkingSet64 lists every process on the system first
+        long workingSet = Environment.WorkingSet;
 
         var client = GameClient.Instance;
-        int gen0 = client.GCMeter.gen0;
-        int gen1 = client.GCMeter.gen1;
-        int gen2 = client.GCMeter.gen2;
-        var all = FormatMB(client.GCMeter.allocatedBytes);
+        var frame = client.FrameMeter;
 
         var atlasPages = GameClient.Assets.GetAllAtlasses();
 
@@ -43,7 +39,7 @@ public static class MemoryMeter
             $"Estimated VRAM (textures): {FormatMB(estimatedTextureMemory)} Mb\n" +
             $"Atlas Pages: ({atlasPages.Count})\n" +
             $"{infoPerAtlas}\n" +
-            $"GC Gen0: {gen0} | Gen1: {gen1} | Gen2: {gen2} | Allocated: {all}Mb"; // how many time GC has runned since the executable start    
+            $"GC/s Gen0: {frame.Gen0} | Gen1: {frame.Gen1} | Gen2: {frame.Gen2} | Allocated: {FormatMB(frame.AllocatedBytes)}Mb/s";
     }
 
     private static string FormatMB(long bytes)
@@ -56,12 +52,4 @@ public static class MemoryMeter
 
         return $"   > {id} | Memory: {memory}Mb | Sprite count: {page.Regions.Count}";
     }
-}
-
-public struct GCMeter
-{
-    public int gen0 { get; set; }
-    public int gen1 { get; set; }
-    public int gen2 { get; set; }
-    public long allocatedBytes { get; set; }
 }

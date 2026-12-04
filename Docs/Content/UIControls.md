@@ -84,6 +84,22 @@ Vector2 max = scroll.MaxScrollOffset;
 
 Shows/hides its own `ScrollBar`s (also usable standalone: `Value`, `MaxValue`, `Page`, `OnValueChanged`) as needed. `ItemList` is built on top of `ScrollContainer`.
 
+### CachedContainer
+
+A `PanelContainer` whose children are drawn into a texture and only drawn again when something changes, for a heavy
+part of the UI that is mostly still (a big panel of text, a map legend). The children still lay out and take input as
+usual.
+
+```csharp
+var cached = new CachedContainer { RedrawInterval = 0.5f };   // 0: only when invalidated
+cached.AddChild(bigPanel);
+cached.Invalidate();                                          // redraw before the next frame
+```
+
+It redraws on its own after every layout pass (a `Label` changing its text causes one) and when its size or the UI
+scale changes. A change that does not go through layout (a hover color, a blinking caret) shows up only after
+`Invalidate()` or the next `RedrawInterval`, so do not put text inputs or animated controls in it.
+
 ### SplitContainer
 
 ```csharp
@@ -256,6 +272,7 @@ var world = feed.ScreenToWorld(mousePosition);   // what is under the mouse, in 
 | `ScrollBar` | Draggable thumb over a track. `Value`/`MaxValue`/`Page`, `OnValueChanged`. Used internally by `ScrollContainer`; usable standalone too. |
 | `Separator` | A thin line, `Orientation`-aware. |
 | `FPSCounter` | A `Label` subclass that updates its own text with the current FPS every frame. |
+| `ScrollingGraph` | A graph that scrolls one pixel column per `PushColumn`, newest on the right. Columns are drawn into a texture only when pushed, so a frame costs the same however many columns it shows. |
 
 ```csharp
 var icon = new TextureRect { Key = "icons_sword_iron", MinWidth = 32, MinHeight = 32 };
@@ -264,6 +281,11 @@ var hp = new ProgressBar { Value = 75, MaxValue = 100 };
 
 var volume = new Slider { MinValue = 0, MaxValue = 1, Step = 0.05f };
 volume.OnValueChanged += v => SetMasterVolume(v);
+
+// 200 columns of 40 pixels; each column is a list of colored runs, counted from the top
+var fps = new ScrollingGraph(columnCount: 200, columnHeight: 40) { BackgroundColor = new Color(0, 0, 0, 160) };
+var bar = (int)MathF.Min(40, frameMs * 2);
+fps.PushColumn([new GraphSegment(Top: 40 - bar, Length: bar, Color.Lime)]);
 ```
 
 ---

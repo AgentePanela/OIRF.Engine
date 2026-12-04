@@ -77,9 +77,7 @@ public sealed partial class LineEdit : BaseTextInput
         var device = GameClient.GraphicsDevice;
         var uiScale = IoCManager.Resolve<UIManager>().UIScale;
         var previousScissor = device.ScissorRectangle;
-        var physicalBounds = new Rectangle(
-            (int)(Bounds.X * uiScale), (int)(Bounds.Y * uiScale),
-            (int)(Bounds.Width * uiScale), (int)(Bounds.Height * uiScale));
+        var physicalBounds = UIBatch.ToPhysical(Bounds, uiScale);
         var clipped = Rectangle.Intersect(previousScissor, physicalBounds);
         if (clipped.Width <= 0 || clipped.Height <= 0)
             return;
