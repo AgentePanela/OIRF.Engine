@@ -41,6 +41,9 @@ public sealed partial class UIManager
     };
 
     private ShapeBatch _shapeBatch = default!;
+
+    private static readonly List<Control> _offscreen = new();
+    private static readonly List<Control> _offscreenDrawing = new();
     private Vector2 _lastScreenSize;
     private static bool _layoutDirty = true;
 
@@ -180,6 +183,33 @@ public sealed partial class UIManager
     }
 
     internal static void InvalidateLayout() => _layoutDirty = true;
+
+    internal static void RequestOffscreen(Control control)
+    {
+        if (!_offscreen.Contains(control))
+            _offscreen.Add(control);
+    }
+
+    /// <summary>
+    /// Runs <see cref="Control.DrawOffscreen"/> of the controls that asked for it. Before anything is drawn on the
+    /// screen this frame, since switching render targets may throw away what the screen already has.
+    /// </summary>
+    public void DrawOffscreen(float dt)
+    {
+        if (_offscreen.Count == 0)
+            return;
+
+        // a control may ask again while drawing (a graph still behind)
+        _offscreenDrawing.AddRange(_offscreen);
+        _offscreen.Clear();
+        foreach (var control in _offscreenDrawing)
+        {
+            if (!control.IsDisposed)
+                control.DrawOffscreen(_shapeBatch, _fontMan, dt);
+        }
+
+        _offscreenDrawing.Clear();
+    }
 
     private void UpdateHover()
     {

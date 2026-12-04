@@ -148,6 +148,7 @@ public abstract partial class Control : IDisposable
     #endregion
 
     private bool _disposed;
+    internal bool IsDisposed => _disposed;
 
     /// <summary>
     /// Fired right after this control finishes disposing.

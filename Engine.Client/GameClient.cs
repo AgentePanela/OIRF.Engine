@@ -376,6 +376,9 @@ public class GameClient : Game
         // submits what it has: it has to come before the renderer draws the frame.
         base.Draw(gameTime);
 
+        if (Renderer.PresentMainViewport)
+            InterfaceManager.DrawOffscreen(Timing.DeltaTime);
+
         // every viewport into its target, then the main one onto the window
         _renderManager.RenderFrame(Timing.DeltaTime, Scenes.CurrentScene?.BackgroundColor ?? Options.BackgroundColor);
 

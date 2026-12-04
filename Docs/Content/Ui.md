@@ -303,6 +303,28 @@ protected override void DrawSelf(ShapeBatch sb, IFontManager fontManager, float 
 
 Set `ClipsContent => true` (override the property) to clip this control's children/drawing to its `Bounds` intersected with any ancestor clip — `ScrollContainer`'s viewport does this, for instance.
 
+### Drawing into a texture
+
+Something too heavy to draw every frame can be drawn once into a render target of its own and then shown as a
+texture. The control calls `RequestOffscreenDraw()` when what it shows changed, and overrides `DrawOffscreen`, which
+runs once per request, before anything of the frame is drawn, with the `ShapeBatch` not begun:
+
+```csharp
+protected internal override void DrawOffscreen(ShapeBatch sb, IFontManager fontManager, float dt)
+{
+    var device = GameClient.GraphicsDevice;
+    device.SetRenderTarget(_target);
+    device.Clear(Color.Transparent);
+    sb.Begin();
+    // the same calls as in DrawSelf, in the target's own pixels
+    sb.End();
+    device.SetRenderTarget(null);
+}
+```
+
+`DrawSelf` then only draws `_target`. `CachedContainer` and `ScrollingGraph` (see [UI Controls](UIControls.md)) are
+built on this; use them before writing your own.
+
 ---
 
 ## UIManager

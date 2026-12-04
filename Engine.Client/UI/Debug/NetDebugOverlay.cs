@@ -180,10 +180,11 @@ public sealed class NetDebugOverlay : Overlay
 /// The traffic graph: state size per tick on top, ping and buffer depth underneath. One column per sample, drawn as
 /// thin rectangles.
 /// </summary>
-internal sealed class NetGraphStrip : Control
+internal sealed class NetGraphStrip : ScrollingGraph
 {
     private const int PayloadHeight = 90;
     private const int LowerHeight = 40;
+    private const int GraphHeight = PayloadHeight + LowerHeight + 4;
 
     // bytes per tick that each reference line sits at, at 60Hz: 8.19 / 33.6 / 56 / 128 Kbit/s
     private static readonly (double Bytes, string Label)[] References =
@@ -203,31 +204,66 @@ internal sealed class NetGraphStrip : Control
 
     private readonly ClientGameStateMetrics _metrics;
     private readonly IGameTiming _timing;
+    private readonly GraphSegment[] _column = new GraphSegment[3];
 
-    // hundreds of 1px rectangles cost ~2 ms a frame as shapes
-    private Texture2D? _graph;
-    private Color[] _pixels = [];
-    private int _builtCount = -1;
-    private GameTick _builtTick;
+    // the newest sample already pushed
+    private GameTick _pushed;
 
     protected internal override bool ClipsContent => true;
 
     public NetGraphStrip(ClientGameStateMetrics metrics, IGameTiming timing)
+        : base(ClientGameStateMetrics.HistorySize, GraphHeight)
     {
         _metrics = metrics;
         _timing = timing;
+    }
 
-        MinWidth = ClientGameStateMetrics.HistorySize;
-        MinHeight = PayloadHeight + LowerHeight + 4;
+    protected override void Update(float dt)
+    {
+        base.Update(dt);
+
+        var count = _metrics.SampleCount;
+        if (count == 0 || _metrics[count - 1].Tick == _pushed)
+            return;
+
+        // the samples after the last one pushed, oldest first
+        var first = count - 1;
+        while (first > 0 && _metrics[first - 1].Tick > _pushed)
+            first--;
+
+        for (var i = first; i < count; i++)
+            PushColumn(BuildColumn(_metrics[i]));
+
+        _pushed = _metrics[count - 1].Tick;
+    }
+
+    private ReadOnlySpan<GraphSegment> BuildColumn(ClientGameStateMetrics.StateSample sample)
+    {
+        var n = 0;
+        var barHeight = (int)(LogScale(sample.Bytes) * PayloadHeight);
+        _column[n++] = new GraphSegment(PayloadHeight - barHeight, barHeight, BarColor);
+
+        // 4ms per pixel, same scale the Robust netgraph uses
+        _column[n++] = new GraphSegment(GraphHeight - Math.Clamp(sample.Ping / 4, 0, LowerHeight - 1), 1, PingColor);
+
+        if (sample.Queued > 0)
+        {
+            var queueColor = sample.Queued switch
+            {
+                1 => QueueOkColor,
+                2 or 3 => QueueWarnColor,
+                _ => QueueBadColor,
+            };
+            var queueHeight = Math.Clamp(sample.Queued * 3, 1, LowerHeight);
+            _column[n++] = new GraphSegment(GraphHeight - queueHeight, queueHeight, queueColor);
+        }
+
+        return _column.AsSpan(0, n);
     }
 
     protected override void DrawSelf(ShapeBatch sb, IFontManager fontManager, float dt)
     {
-        base.DrawSelf(sb, fontManager, dt);
-
-        var count = _metrics.SampleCount;
         var payloadBottom = Bounds.Y + PayloadHeight;
-
         foreach (var (bytes, label) in References)
         {
             var y = payloadBottom - (int)(LogScale(bytes) * PayloadHeight);
@@ -240,82 +276,7 @@ internal sealed class NetGraphStrip : Control
             sb.DrawString(font, label, new Vector2(Bounds.X + 2, y - 13), ReferenceColor);
         }
 
-        if (count == 0)
-            return;
-
-        var graph = BuildGraph(count);
-        sb.Draw(graph, new RectangleF(Bounds.X, Bounds.Y, graph.Width, graph.Height),
-            new RectangleF(0, 0, graph.Width, graph.Height), Color.White);
-    }
-
-    protected override void OnDispose()
-    {
-        _graph?.Dispose();
-        _graph = null;
-    }
-
-    private Texture2D BuildGraph(int count)
-    {
-        var width = Math.Max(1, Bounds.Width);
-        var height = Math.Max(1, Bounds.Height);
-        var newest = _metrics[count - 1].Tick;
-
-        if (_graph is { } built && built.Width == width && built.Height == height
-            && count == _builtCount && newest == _builtTick)
-        {
-            return built;
-        }
-
-        if (_graph is null || _graph.Width != width || _graph.Height != height)
-        {
-            _graph?.Dispose();
-            _graph = new Texture2D(GameClient.GraphicsDevice, width, height);
-            _pixels = new Color[width * height];
-        }
-
-        Array.Clear(_pixels);
-
-        // oldest sample on the left, so a full history exactly fills the strip
-        var first = Math.Max(0, count - width);
-        for (var i = first; i < count; i++)
-        {
-            var sample = _metrics[i];
-            var x = i - first;
-
-            var barHeight = (int)(LogScale(sample.Bytes) * PayloadHeight);
-            FillColumn(x, PayloadHeight - barHeight, barHeight, BarColor, width, height);
-
-            // 4ms per pixel, same scale the Robust netgraph uses
-            var pingY = height - Math.Clamp(sample.Ping / 4, 0, LowerHeight - 1);
-            FillColumn(x, pingY, 1, PingColor, width, height);
-
-            if (sample.Queued <= 0)
-                continue;
-
-            var queueColor = sample.Queued switch
-            {
-                1 => QueueOkColor,
-                2 or 3 => QueueWarnColor,
-                _ => QueueBadColor,
-            };
-            var queueHeight = Math.Clamp(sample.Queued * 3, 1, LowerHeight);
-            FillColumn(x, height - queueHeight, queueHeight, queueColor, width, height);
-        }
-
-        _graph.SetData(_pixels);
-        _builtCount = count;
-        _builtTick = newest;
-        return _graph;
-    }
-
-    // the UI batch expects premultiplied alpha, like the atlas pages
-    private void FillColumn(int x, int top, int length, Color color, int width, int height)
-    {
-        var premultiplied = Color.FromNonPremultiplied(color.R, color.G, color.B, color.A);
-        var from = Math.Max(0, top);
-        var to = Math.Min(height, top + length);
-        for (var y = from; y < to; y++)
-            _pixels[y * width + x] = premultiplied;
+        base.DrawSelf(sb, fontManager, dt);
     }
 
     // a full state is a couple hundred bytes and a fat one is tens of kilobytes, so a linear axis shows nothing
@@ -326,9 +287,10 @@ internal sealed class NetGraphStrip : Control
 /// <summary>
 /// One entity's last <see cref="ClientGameStateMetrics.EntityHistorySize"/> ticks, one pixel column per tick.
 /// </summary>
-internal sealed class NetEntityStrip : Control
+internal sealed class NetEntityStrip : ScrollingGraph
 {
-    private static readonly Color Background = new(40, 40, 40, 220);
+    private const int StripHeight = 12;
+
     private static readonly Color DataColor = new(80, 255, 140, 230);
     private static readonly Color EnterColor = new(80, 230, 255, 230);
     private static readonly Color LeaveColor = new(255, 170, 60, 230);
@@ -336,42 +298,39 @@ internal sealed class NetEntityStrip : Control
     private ClientGameStateMetrics.EntityTraffic? _traffic;
     private GameTick _newest;
 
-    public NetEntityStrip()
+    public NetEntityStrip() : base(ClientGameStateMetrics.EntityHistorySize, StripHeight, segmentsPerColumn: 1)
     {
-        MinWidth = ClientGameStateMetrics.EntityHistorySize;
-        MinHeight = 12;
+        BackgroundColor = new Color(40, 40, 40, 220);
     }
 
     public void Set(ClientGameStateMetrics.EntityTraffic traffic, GameTick newest)
     {
+        var width = (uint)ClientGameStateMetrics.EntityHistorySize;
+
+        // another entity on this row: its whole history; the same one: only the ticks since the last refresh
+        var from = newest.Value + 1 >= width ? newest.Value + 1 - width : 0u;
+        if (ReferenceEquals(traffic, _traffic) && newest.Value >= _newest.Value && newest.Value - _newest.Value < width)
+            from = _newest.Value + 1;
+        else
+            Clear();
+
         _traffic = traffic;
         _newest = newest;
-    }
 
-    protected override void DrawSelf(ShapeBatch sb, IFontManager fontManager, float dt)
-    {
-        base.DrawSelf(sb, fontManager, dt);
-
-        NetDebugOverlay.Fill(sb, Bounds, Background);
-
-        if (_traffic is null)
-            return;
-
-        var width = ClientGameStateMetrics.EntityHistorySize;
-        for (var i = 0; i < width; i++)
+        for (var tick = from; tick <= newest.Value; tick++)
         {
-            // oldest on the left
-            var tick = new GameTick(_newest.Value - (uint)(width - 1 - i));
-            var color = _traffic.At(tick) switch
+            Color? color = traffic.At(new GameTick(tick)) switch
             {
                 ClientGameStateMetrics.NetEntState.Data => DataColor,
                 ClientGameStateMetrics.NetEntState.Enter => EnterColor,
                 ClientGameStateMetrics.NetEntState.Leave => LeaveColor,
-                _ => (Color?)null,
+                _ => null,
             };
 
-            if (color is not null)
-                NetDebugOverlay.Fill(sb, new Rectangle(Bounds.X + i, Bounds.Y, 1, Bounds.Height), color.Value);
+            if (color is { } c)
+                PushColumn([new GraphSegment(0, StripHeight, c)]);
+            else
+                PushColumn([]);
         }
     }
 }

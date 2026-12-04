@@ -1,6 +1,7 @@
 using Apos.Shapes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using MonoGame.Extended;
 
 namespace Engine.Client.UI;
 
@@ -26,12 +27,25 @@ public static class UIBatch
     private static readonly RasterizerState ScissorRasterizer = new() { ScissorTestEnable = true };
     public static TextureSampling Sampling { get; private set; } = TextureSampling.Linear;
 
+    /// <summary>
+    /// The UI position at the top left of the target being drawn.
+    /// </summary>
+    public static Vector2 Origin { get; internal set; }
+
     public static void Begin(ShapeBatch sb, float uiScale)
     {
         UIProfiler.RecordBatch();
         var sampler = Sampling == TextureSampling.Point ? SamplerState.PointClamp : null;
-        sb.Begin(view: Matrix.CreateScale(uiScale), samplerState: sampler, rasterizerState: ScissorRasterizer);
+        var view = Matrix.CreateTranslation(-Origin.X, -Origin.Y, 0f) * Matrix.CreateScale(uiScale);
+        sb.Begin(view: view, samplerState: sampler, rasterizerState: ScissorRasterizer);
     }
+
+    /// <summary>
+    /// A rectangle in UI units to target pixels, for <see cref="GraphicsDevice.ScissorRectangle"/>.
+    /// </summary>
+    public static Rectangle ToPhysical(RectangleF area, float uiScale) => new(
+        (int)((area.X - Origin.X) * uiScale), (int)((area.Y - Origin.Y) * uiScale),
+        (int)(area.Width * uiScale), (int)(area.Height * uiScale));
     
     public static void SetSampling(ShapeBatch sb, float uiScale, TextureSampling sampling)
     {

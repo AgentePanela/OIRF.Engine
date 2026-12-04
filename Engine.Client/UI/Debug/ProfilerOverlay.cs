@@ -61,6 +61,9 @@ public sealed class ProfilerOverlay : Overlay
     private readonly List<ProfilerRow> _drawRows;
     private readonly List<SystemSnapshot> _scratch = new(64);
 
+    private readonly CachedContainer _leftCache;
+    private readonly CachedContainer _rightCache;
+
     private float _refreshTimer;
 
     private readonly record struct ProfilerRow(BoxContainer Row, Label Name, ProgressBar Bar, Label Value);
@@ -72,14 +75,15 @@ public sealed class ProfilerOverlay : Overlay
         //ZIndex = 998;
         StylesheetOverride = "EngineDefault";
 
-        var leftColumn = new BoxContainer
+        _leftCache = new CachedContainer
         {
-            Orientation = Orientation.Vertical,
-            Separation = 4,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
         };
-        AddChild(leftColumn);
+        AddChild(_leftCache);
+
+        var leftColumn = new BoxContainer { Orientation = Orientation.Vertical, Separation = 4 };
+        _leftCache.AddChild(leftColumn);
 
         var left = new BoxContainer
         {
@@ -162,10 +166,14 @@ public sealed class ProfilerOverlay : Overlay
             Background = PanelBg,
             Padding = new(8, 6),
             MinWidth = 350,
+        };
+        _rightCache = new CachedContainer
+        {
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
         };
-        AddChild(right);
+        _rightCache.AddChild(right);
+        AddChild(_rightCache);
 
         right.AddChild(new Label { Text = "SYSTEMS PROFILER" });
         right.AddChild(new Separator());
@@ -195,6 +203,8 @@ public sealed class ProfilerOverlay : Overlay
         RefreshLighting();
         RefreshSystems();
         RefreshNetworking();
+        _leftCache.Invalidate();
+        _rightCache.Invalidate();
     }
 
     private void RefreshStats()

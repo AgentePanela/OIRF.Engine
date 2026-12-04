@@ -204,9 +204,7 @@ public partial class OutputPanel : PanelContainer
         var device = GameClient.GraphicsDevice;
         var uiScale = IoCManager.Resolve<UIManager>().UIScale;
         var previousScissor = device.ScissorRectangle;
-        var physicalContent = new Rectangle(
-            (int)(_contentRect.X * uiScale), (int)(_contentRect.Y * uiScale),
-            (int)(_contentRect.Width * uiScale), (int)(_contentRect.Height * uiScale));
+        var physicalContent = UIBatch.ToPhysical(_contentRect, uiScale);
         
         var clipped = Rectangle.Intersect(previousScissor, physicalContent);
         if (clipped.Width <= 0 || clipped.Height <= 0)

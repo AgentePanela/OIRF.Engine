@@ -12,6 +12,9 @@ The world is drawn into render targets, one per `RenderViewport`, and only then 
 SceneManager.Draw() ───────────────► the current scene submits (goes to the main viewport)
                                             │
                                             ▼
+InterfaceManager.DrawOffscreen() ──► UI controls that asked draw into their own targets
+                                            │
+                                            ▼
 RenderManager.RenderFrame() ───────► SyncMainViewport(): fit the main viewport to the window
                                             │
                                             ▼
