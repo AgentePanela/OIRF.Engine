@@ -102,6 +102,9 @@ public sealed partial class ViewVariablesWindow : Window
         if (path.Root.Kind == VVRootKind.Entity && path.Root.Side == VVSide.Client)
             header.AddChild(new EntityView(new EntityUid(path.Root.Uid)) { MinWidth = 48, MinHeight = 48, MaxWidth = 128, MaxHeight = 128 });
 
+        if (AddReplicationLabel(path) is { } replicated)
+            header.AddChild(replicated);
+
         // pushes everything after it to the right edge - BoxContainer only splits leftover
         // space among HorizontalExpand children, it has no float-right of its own
         header.AddChild(new PanelContainer { HorizontalExpand = true });

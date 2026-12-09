@@ -37,19 +37,17 @@ public sealed partial class EntityManager
     /// Marks a component as changed on this tick, without saying which field
     /// </summary>
     public void Dirty(Component comp)
-    {
-        var tick = _timing.CurTick;
-        comp.LastModifiedTick = tick;
-
-        for (var i = 0; i < comp.NetFieldCount; i++)
-            comp.SetFieldTick(i, tick);
-
-        if (_entities.TryGetValue(comp.Owner, out var ent))
-            ent.LastModifiedTick = tick;
-    }
+        => Dirty(comp.Owner, comp);
 
     /// <inheritdoc cref="Dirty(Component)"/>
     public void Dirty(EntityUid uid, Component comp)
+    {
+        AssertNetworked(comp);
+        MarkModified(uid, comp);
+    }
+
+    // what Dirty does, without the exception durr
+    internal void MarkModified(EntityUid uid, Component comp)
     {
         var tick = _timing.CurTick;
         comp.LastModifiedTick = tick;
@@ -66,12 +64,20 @@ public sealed partial class EntityManager
     /// </summary>
     public void Dirty(Component comp, int fieldIndex)
     {
+        AssertNetworked(comp);
         var tick = _timing.CurTick;
         comp.LastModifiedTick = tick;
         comp.SetFieldTick(fieldIndex, tick);
 
         if (_entities.TryGetValue(comp.Owner, out var ent))
             ent.LastModifiedTick = tick;
+    }
+
+    private void AssertNetworked(Component comp)
+    {
+        if (_contentMan.IsServer() && !_compFac.IsNetworked(comp.GetType()))
+            throw new System.InvalidOperationException(
+                $"Dirty on {comp.GetType().Name}, which is not a [NetworkedComponent]: it never goes to the clients.");
     }
 
     /// <summary>

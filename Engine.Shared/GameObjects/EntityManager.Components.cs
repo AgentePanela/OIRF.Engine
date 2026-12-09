@@ -56,7 +56,7 @@ public sealed partial class EntityManager
         comp.CreationTick = _timing.CurTick;
         pool[uid] = comp;
 
-        Dirty(uid, comp);
+        MarkModified(uid, comp);
 
         //comp.State = Component.CompState.Running;
         //EventBus.RaiseEvent(uid, new CompAddedEvent() { Component = comp });

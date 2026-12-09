@@ -12,7 +12,8 @@ public sealed class ViewVariablesRow : BoxContainer
     private readonly Button? _drillButton;
     private VVValue? _lastValue;
 
-    public ViewVariablesRow(VVMemberInfo member, IViewVariablesAccess access, Action<string> setStatus)
+    public ViewVariablesRow(VVMemberInfo member, IViewVariablesAccess access, Action<string> setStatus,
+        Microsoft.Xna.Framework.Color? nameColor = null)
     {
         Member = member;
         _access = access;
@@ -21,13 +22,16 @@ public sealed class ViewVariablesRow : BoxContainer
         Separation = 6;
         HorizontalExpand = true;
 
-        AddChild(new Label
+        var name = new Label
         {
             Text = member.CanWrite ? member.Name : Loc.GetString("engine-vv-member-read-only", ("name", member.Name)),
             MinWidth = 190,
             AutoWrap = false,
             TextVerticalAlign = VerticalAlignment.Center,
-        });
+        };
+        if (nameColor is { } color)
+            name.Color = color;
+        AddChild(name);
 
         var ctx = new VVEditorContext { Access = access, Member = member, SetStatus = setStatus };
         _editor = VVEditorRegistry.Create(ctx);

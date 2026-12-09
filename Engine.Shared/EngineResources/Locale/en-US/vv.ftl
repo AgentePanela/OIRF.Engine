@@ -12,6 +12,7 @@ engine-vv-key-placeholder = key
 engine-vv-member-read-only = {$name} (read)
 engine-vv-nullable-set = set
 engine-vv-waiting-server = Waiting on the server...
+engine-vv-replicated-comp = !! REPLICATED COMPONENT !!
 
 # Fallbacks for when a failed action gives no reason
 engine-vv-fail-add-element = couldn't add element

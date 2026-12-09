@@ -50,6 +50,15 @@ public abstract class EntitySystem
         
     }
 
+    protected void Name(EntityUid uid, string name)
+    {
+        var ent = GetEntity(uid);
+        if (ent is null)
+            return;
+
+        ent.Name = name;
+    }
+
     /// <summary>
     /// Returns the entity name.
     /// </summary>

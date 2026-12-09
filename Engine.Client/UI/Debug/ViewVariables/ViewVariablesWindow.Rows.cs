@@ -111,7 +111,8 @@ public sealed partial class ViewVariablesWindow
 
             foreach (var member in group.Members)
             {
-                var memberRow = new ViewVariablesRow(member, side.Access, text => _statusLabel.Text = text)
+                var memberRow = new ViewVariablesRow(member, side.Access, text => _statusLabel.Text = text,
+                    IsNetField(member) ? ReplicatedText : null)
                 {
                     Background = memberIndex++ % 2 == 0 ? new Color(0, 0, 0, 0.5f) : null,
                 };
