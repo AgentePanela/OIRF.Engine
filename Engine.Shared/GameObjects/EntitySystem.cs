@@ -14,7 +14,7 @@ namespace Engine.Shared.GameObjects;
 public abstract class EntitySystem
 {
     [Dependency] protected readonly EntityManager _entManager = default!;
-    [Dependency] protected readonly INetManager _internalNetMan = default!;
+    [Dependency] private readonly INetManager _internalNetMan = default!;
 
     /// <summary>
     /// Stops the update calls in this system.

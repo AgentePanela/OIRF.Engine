@@ -1,3 +1,4 @@
+using Engine.Shared.Networking;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -14,6 +15,7 @@ namespace Engine.Shared.Containers;
 public sealed partial class ContainerSystem : EntitySystem
 {
     [Dependency] private readonly TransformSystem _transform = default!;
+    [Dependency] private readonly INetManager _netMan = default!;
 
     // item > the container that lists it
     private readonly Dictionary<EntityUid, BaseContainer> _containedIn = new();
@@ -39,7 +41,7 @@ public sealed partial class ContainerSystem : EntitySystem
 
     #region Authority
 
-    private bool IsConnectedClient => _internalNetMan.IsClient && _internalNetMan.MySession is not null;
+    private bool IsConnectedClient => _netMan.IsClient && _netMan.MySession is not null;
 
     private bool IsLocallyOwned(EntityUid uid)
         => !IsConnectedClient || !_entManager.TryGetNetEntity(uid, out _);
